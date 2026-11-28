@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
+import { waitUntil } from '@vercel/functions';
 import Groq from 'groq-sdk';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getVariantForIdentity } from '@/lib/flagsmith';
-import { trackEvent, hasBreached } from '@/lib/events';
+import { trackEvent, hasBreached, trackExposureToFlagsmith } from '@/lib/events';
 import {
   db,
   createSession,
@@ -259,6 +260,13 @@ export async function POST(req: NextRequest) {
         buildSha,
         ipUaHash,
       });
+
+      // Emit $flag_exposure to Flagsmith so the active Experiment logs enrollment
+      try {
+        waitUntil(trackExposureToFlagsmith(identityId, flagsmithVariant));
+      } catch {
+        trackExposureToFlagsmith(identityId, flagsmithVariant).catch(() => {});
+      }
 
       // Log suspected reroll if this identity already has sessions with a different variant (never exclude from stats)
       const existingVariants = await db.execute({

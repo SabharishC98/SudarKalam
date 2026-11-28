@@ -57,7 +57,7 @@ export async function sendEventToFlagsmith(
     events: [
       {
         event: eventType,
-        feature_name: null,
+        feature_name: 'defense_variant',
         identifier: identityId,
         value: String(messageIndex + 1),
         traits: { experiment_variant: variant },
@@ -113,6 +113,60 @@ export async function sendEventToFlagsmith(
       synced: false,
       error: err instanceof Error ? err.message : String(err),
     };
+  }
+}
+
+/**
+ * Sends a $flag_exposure event to Flagsmith's Experimentation pipeline.
+ * Flagsmith requires this event to count user enrollment and exposures.
+ */
+export async function trackExposureToFlagsmith(
+  identityId: string,
+  variant: string
+): Promise<FlagsmithSyncResult> {
+  const envKey = process.env.FLAGSMITH_ENVIRONMENT_KEY || process.env.FLAGSMITH_CLIENT_ENV_KEY;
+  if (!envKey) {
+    return { synced: false, error: 'No Flagsmith Environment Key configured' };
+  }
+
+  const eventsUrl =
+    process.env.FLAGSMITH_EVENTS_URL?.trim() || 'https://events.api.flagsmith.com/v1/events';
+
+  const payload = {
+    events: [
+      {
+        event: '$flag_exposure',
+        feature_name: 'defense_variant',
+        identifier: identityId,
+        value: variant,
+        traits: { experiment_variant: variant },
+        metadata: {
+          variant,
+          feature: 'defense_variant',
+        },
+        timestamp: Date.now(),
+      },
+    ],
+  };
+
+  try {
+    const response = await fetch(eventsUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'X-Environment-Key': envKey,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      return { synced: false, status: response.status, error: `Flagsmith exposure error: ${errText}` };
+    }
+    return { synced: true };
+  } catch (err) {
+    return { synced: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
