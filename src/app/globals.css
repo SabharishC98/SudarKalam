@@ -44,7 +44,72 @@
   }
 }
 
-/* SudarKalam High-Contrast Frame Styling */
+/* ── Real Flight Orbit of Logo Dragon (Back & Forth Around the Arena) ── */
+@keyframes dragon-orbit-back-forth {
+  0% {
+    /* Back of the arena (top of orbit, behind the colosseum) */
+    transform: translate(0px, -150px) scale(0.75) rotate(0deg);
+    z-index: 5;
+    opacity: 0.78;
+    filter: brightness(0.85);
+  }
+  20% {
+    /* Swinging past right pillars */
+    transform: translate(220px, -60px) scale(0.88) rotate(50deg);
+    z-index: 10;
+    opacity: 0.88;
+    filter: brightness(0.95);
+  }
+  35% {
+    /* Banking to the front right */
+    transform: translate(270px, 40px) scale(1.02) rotate(100deg);
+    z-index: 25;
+    opacity: 1;
+    filter: brightness(1.08) drop-shadow(0 0 12px rgba(212, 175, 55, 0.6));
+  }
+  50% {
+    /* Forth (front) of the arena (bottom of orbit, in front of colosseum) */
+    transform: translate(0px, 150px) scale(1.18) rotate(180deg);
+    z-index: 30;
+    opacity: 1;
+    filter: brightness(1.2) drop-shadow(0 0 16px rgba(212, 175, 55, 0.8));
+  }
+  65% {
+    /* Banking to the front left */
+    transform: translate(-270px, 40px) scale(1.02) rotate(260deg);
+    z-index: 25;
+    opacity: 1;
+    filter: brightness(1.08) drop-shadow(0 0 12px rgba(212, 175, 55, 0.6));
+  }
+  80% {
+    /* Swinging past left pillars to the back */
+    transform: translate(-220px, -60px) scale(0.88) rotate(310deg);
+    z-index: 10;
+    opacity: 0.88;
+    filter: brightness(0.95);
+  }
+  100% {
+    /* Back of the arena */
+    transform: translate(0px, -150px) scale(0.75) rotate(360deg);
+    z-index: 5;
+    opacity: 0.78;
+    filter: brightness(0.85);
+  }
+}
+
+@keyframes dragon-flying-slither {
+  0% {
+    transform: translateY(-3px) scaleY(0.96) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(4px) scaleY(1.04) rotate(3deg);
+  }
+  100% {
+    transform: translateY(-3px) scaleY(0.96) rotate(-2deg);
+  }
+}
+
+/* SudarKalam Antique High-Contrast Frame Styling */
 .sudarkalam-frame {
   position: relative;
   background: rgba(14, 13, 10, 0.88);
@@ -55,6 +120,76 @@
 
 .bg-radial-vignette {
   background: radial-gradient(circle at center, rgba(9, 9, 7, 0.15) 0%, rgba(9, 9, 7, 0.6) 75%, #090907 100%);
+}
+
+/* ── Fantastic Dragon Sanctum Keyframes ── */
+@keyframes dragon-breathe {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    filter: brightness(1) drop-shadow(0 0 8px rgba(212, 175, 55, 0.25));
+  }
+  50% {
+    transform: translateY(-3px) scale(1.015);
+    filter: brightness(1.1) drop-shadow(0 0 16px rgba(212, 175, 55, 0.55));
+  }
+}
+
+@keyframes carrier-orbit {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) translateX(190px) rotate(0deg) scale(0.8);
+    opacity: 0.6;
+  }
+  25% {
+    transform: translate(-50%, -50%) rotate(90deg) translateX(190px) rotate(-90deg) scale(1.1);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(180deg) translateX(190px) rotate(-180deg) scale(1.25);
+    opacity: 1;
+  }
+  75% {
+    transform: translate(-50%, -50%) rotate(270deg) translateX(190px) rotate(-270deg) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg) translateX(190px) rotate(-360deg) scale(0.8);
+    opacity: 0.6;
+  }
+}
+
+@keyframes rune-spin-clockwise {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes rune-spin-counter {
+  from {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+}
+
+@keyframes ember-rise {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.8;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-90px) scale(1.1);
+    opacity: 0;
+  }
 }
 
 .sudarkalam-frame::before {

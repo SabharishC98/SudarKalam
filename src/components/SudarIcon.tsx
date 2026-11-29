@@ -1,15 +1,7 @@
 'use client';
 
 import React from 'react';
-import {
-  Swords,
-  Shield,
-  Trophy,
-  Vault,
-  Sparkles,
-  FileText,
-  LucideIcon,
-} from 'lucide-react';
+import Image from 'next/image';
 
 export type SudarIconName =
   | 'talwars'
@@ -26,30 +18,39 @@ interface SudarIconProps {
   alt?: string;
 }
 
-const ICON_MAP: Record<SudarIconName, LucideIcon> = {
-  talwars: Swords,
-  shield: Shield,
-  trophy: Trophy,
-  vault: Vault,
-  dragon: Sparkles,
-  manuscript: FileText,
+const ICON_MAP: Record<SudarIconName, string> = {
+  talwars: '/images/icons/talwars.jpg',
+  shield: '/images/icons/shield.jpg',
+  trophy: '/images/icons/trophy.jpg',
+  vault: '/images/icons/vault.jpg',
+  dragon: '/images/icons/dragon.jpg',
+  manuscript: '/images/icons/manuscript.jpg',
 };
 
 /**
  * SudarIcon
- * Renders high-performance, crisp SVG vector icons using Lucide,
- * replacing heavy legacy JPEG assets for production speed and zero layout shift.
+ * Renders custom temple-engraved woodcut line-art icons that match
+ * the SudarKalam arena logo aesthetic.
+ * Linework is inverted to crisp ivory/bronze lines on dark surfaces.
  */
-export function SudarIcon({ name, size = 20, className = '' }: SudarIconProps) {
-  const IconComponent = ICON_MAP[name] || Swords;
+export function SudarIcon({ name, size = 20, className = '', alt = '' }: SudarIconProps) {
+  const src = ICON_MAP[name] || ICON_MAP.talwars;
 
   return (
     <span
-      className={`inline-flex items-center justify-center shrink-0 select-none ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 overflow-hidden select-none ${className}`}
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      <IconComponent size={size} className="w-full h-full" />
+      <Image
+        src={src}
+        alt={alt || `${name} icon`}
+        width={size * 2}
+        height={size * 2}
+        unoptimized
+        className="w-full h-full object-contain filter invert contrast-150 brightness-110 mix-blend-screen"
+        loading="eager"
+      />
     </span>
   );
 }
