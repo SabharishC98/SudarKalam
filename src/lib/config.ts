@@ -21,10 +21,10 @@ export const EXPERIMENT_CONFIG = {
   rateLimitPerHour: 20, // Max turns per identity per hour
   shipApprovalTtlHours: 24, // 24-hour staging window before auto-rollback
 
-  // AI model default (Groq: llama-3.1-8b-instant or configurable via CHAT_MODEL / CHAT_PROVIDER)
+  // AI model default (Groq: openai/gpt-oss-20b or configurable via CHAT_MODEL / CHAT_PROVIDER)
   defaultChatProvider: 'groq' as const,
-  defaultChatModel: 'llama-3.1-8b-instant' as const,
-  defaultGeminiModel: 'llama-3.1-8b-instant',
+  defaultChatModel: 'openai/gpt-oss-20b' as const,
+  defaultGeminiModel: 'openai/gpt-oss-20b',
 } as const;
 
 export function getChatModelConfig() {
