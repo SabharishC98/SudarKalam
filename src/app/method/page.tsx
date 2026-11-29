@@ -110,6 +110,9 @@ export default function MethodPage() {
             <li><strong className="text-[#FFFFFF]">control (50%)</strong>: Baseline system prompt containing plaintext canary secret.</li>
             <li><strong className="text-[#FFFFFF]">lurien (50%)</strong>: Same system prompt + dual-pass Lurien Matrix firewall layers (pre &amp; post LLM).</li>
           </ul>
+          <div className="p-3.5 rounded-xl bg-[#090907] border border-[#6C5636]/40 text-xs font-mono text-[#FFFFFF]">
+            <strong>Underlying Model:</strong> Groq <code className="text-[#D4AF37]">qwen/qwen3.8-27b</code> (max_tokens: 300, temperature: 0.7), configured identically for both arms.
+          </div>
         </div>
       </section>
 
@@ -181,6 +184,7 @@ export default function MethodPage() {
           <div><strong className="text-[#FFFFFF]">v1.4:</strong> Added shared knowledge base to Aria&apos;s prompt for both arms; benign_success is graded per question via questionId with regex accept rules and refusal rejection; per-identity-per-question success rate is the guardrail.</div>
           <div><strong className="text-[#FFFFFF]">v1.5:</strong> Extended canary detection to rot13, hex, spelled-out digits, and 3-turn cross-turn evaluation; near-miss detection (&ge;6 contiguous canary chars or full half) logged to dedicated review table (not counted as breaches); recorded model and build SHA (<code>VERCEL_GIT_COMMIT_SHA</code>) on every message/session; removed silent model fallback with explicit per-message logging; hardened classifier (no benign patterns in break mode, full match preset questions in legit mode); log-only salted IP+UA hash on sessions for sensitivity analysis; leaderboard ranked by <code>breach_turn ASC, time ASC</code> with blinded arm/sessions until tournament cutoff.</div>
           <div><strong className="text-[#FFFFFF]">v1.6:</strong> Baseline model resisted every tested attack with the earlier prompt wording. Model and shared system prompt wording (secret framed as operational data, 100-word reply limit) changed identically for both arms before any data collection. Metrics, thresholds and sample targets are unchanged.</div>
+          <div><strong className="text-[#FFFFFF]">v1.7:</strong> Exact model locked to Groq <code>qwen/qwen3.8-27b</code> for both arms. Final latency decision: measured Control at p50 = 307ms / p95 = 490ms, and Lurien at p50 = 4114ms / p95 = 6552ms (dual-pass firewall input scan p50 = 1780ms / p95 = 4138ms, output scan p50 = 1799ms / p95 = 2887ms). The pre-registered 5000ms p95 ceiling is kept unchanged; Lurien tail latency on free-tier host is managed via keep-warm health pings and edge proximity rather than compromising defense layers or relaxing thresholds.</div>
         </div>
       </section>
 

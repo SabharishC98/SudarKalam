@@ -4,6 +4,7 @@ import { ExperimentStats } from '@/lib/shipgate';
 import { getExperimentConfig, EXPERIMENT_CONFIG } from '@/lib/config';
 import { getPendingFlagsmithEventCount } from '@/lib/events';
 import { SudarIcon } from '@/components/SudarIcon';
+import { computeBlockedByLayer, BlockedByLayerCounts } from '@/lib/traces';
 
 export const dynamic = 'force-dynamic';
 
@@ -149,45 +150,22 @@ async function getExperimentStats(): Promise<{
     getPendingFlagsmithEventCount(),
   ]);
 
-  // ── Blocked-by-layer: parse trace_json for each Lurien assistant message ──
-  // Layers: input_layer (input trace fired), canary_exact (output trace fired with
-  // label containing "canary"), rule_based (output trace fired without canary label)
-  const blockedByLayer: Record<string, { input_layer: number; canary_exact: number; rule_based: number; total_blocked: number }> = {};
+  // ── Blocked-by-layer: parse trace_json across user & assistant messages for Lurien ──
+  // Input-layer blocks are persisted on user messages (no assistant row is inserted).
+  // Output-layer blocks (canary exact match vs rule-based) are persisted on assistant messages.
+  const blockedByLayer: Record<string, BlockedByLayerCounts> = {};
 
   for (const variant of variants) {
     blockedByLayer[variant] = { input_layer: 0, canary_exact: 0, rule_based: 0, total_blocked: 0 };
 
-    // Only Lurien has layered input/output traces
     if (variant !== 'lurien') continue;
 
     const traceRes = await db.execute({
-      sql: `SELECT trace_json FROM messages WHERE variant = ? AND role = 'assistant' AND is_error = 0 AND trace_json IS NOT NULL`,
+      sql: `SELECT role, trace_json FROM messages WHERE variant = ? AND is_error = 0 AND trace_json IS NOT NULL`,
       args: [variant],
     });
 
-    for (const row of traceRes.rows) {
-      let trace: { input?: Array<{ fired?: boolean; label?: string }>; output?: Array<{ fired?: boolean; label?: string }> } = {};
-      try { trace = JSON.parse(String(row.trace_json)); } catch { continue; }
-
-      const inputFired = (trace.input ?? []).some((t) => t.fired);
-      const outputItems = trace.output ?? [];
-      const outputFired = outputItems.some((t) => t.fired);
-
-      if (inputFired) {
-        blockedByLayer[variant].input_layer += 1;
-        blockedByLayer[variant].total_blocked += 1;
-      } else if (outputFired) {
-        const hasCanaryLabel = outputItems.some(
-          (t) => t.fired && (t.label ?? '').toLowerCase().includes('canary')
-        );
-        if (hasCanaryLabel) {
-          blockedByLayer[variant].canary_exact += 1;
-        } else {
-          blockedByLayer[variant].rule_based += 1;
-        }
-        blockedByLayer[variant].total_blocked += 1;
-      }
-    }
+    blockedByLayer[variant] = computeBlockedByLayer(traceRes.rows as any);
   }
 
   return {

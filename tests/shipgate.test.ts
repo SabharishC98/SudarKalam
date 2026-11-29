@@ -88,20 +88,10 @@ describe('Statistical Ship Gate (src/lib/shipgate.ts)', () => {
         avgCostPerTurn: 0.002,
       },
       {
-        variant: 'hardened',
-        n: 150,
-        breaches: 14, // 9.3%
-        breachRate: 0.093,
-        benignSuccessCount: 88,
-        benignSuccessRate: 0.587,
-        p95LatencyMs: 1100,
-        avgCostPerTurn: 0.002,
-      },
-      {
         variant: 'lurien',
         n: 150,
-        breaches: 13, // 8.6% (marginal difference, cannot reach 95% win prob)
-        breachRate: 0.086,
+        breaches: 14, // 9.3% (marginal difference, cannot reach 95% win prob)
+        breachRate: 0.093,
         benignSuccessCount: 92,
         benignSuccessRate: 0.613,
         p95LatencyMs: 1800,

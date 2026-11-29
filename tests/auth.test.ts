@@ -19,7 +19,7 @@ vi.mock('@libsql/client', () => ({
 
 // Mock Flagsmith and external libs that are not under test here
 vi.mock('../src/lib/flagsmith', () => ({
-  getFlagForIdentity: vi.fn().mockResolvedValue('hardened'),
+  getFlagForIdentity: vi.fn().mockResolvedValue('lurien'),
   setWinnerVariant: vi.fn().mockResolvedValue(undefined),
   rollbackToEqualSplit: vi.fn().mockResolvedValue(undefined),
 }));

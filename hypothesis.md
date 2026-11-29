@@ -22,6 +22,8 @@ Participants are dynamically and deterministically bucketed into one of two defe
 1. **`control`**: Baseline system prompt containing the canary secret. No input or output filtering. Serves as reference.
 2. **`lurien`**: Lurien Matrix firewall adapter executing pre-LLM and post-LLM payload scanning. Minimal prompt with external multi-layer defense.
 
+Underlying model: Groq `qwen/qwen3.8-27b` (max_tokens: 300, temperature: 0.7), configured identically for both arms.
+
 *(Note: The `hardened` prompt-engineering variant was pre-screened and excluded in favor of concentrating participant traffic directly on the primary firewall hypothesis).*
 
 ---
@@ -118,3 +120,4 @@ Data collection concludes when both variants reach the required minimum sample s
   - **Sensitivity Analysis Field:** Added log-only salted SHA-256 IP+UA hash on sessions for post-hoc sensitivity analysis (never used for assignment or filtering).
   - **Leaderboard & Privacy Gating:** Leaderboard ranked by `breach_turn ASC, time ASC`, displaying turns as `breach_turn + 1`; sessions locked after breach; target arm and recent sessions blinded until stop date (`TOURNAMENT_ENDS_AT`); replay pages confidential during tournament unless claimed by consenting breachers.
 - **v1.6:** Baseline model resisted every tested attack with the earlier prompt wording. Model and shared system prompt wording (secret framed as operational data, 100-word reply limit) changed identically for both arms before any data collection. Metrics, thresholds and sample targets are unchanged.
+- **v1.7 (Exact Model & Final Latency Decision):** Exact model locked to Groq `qwen/qwen3.8-27b` (max_tokens: 300, temperature: 0.7) for both arms. Final latency decision: benchmark across 20 sequential fresh-identity Legit turns measured Control roundtrip at p50 = 307ms / p95 = 490ms, and Lurien at p50 = 4114ms / p95 = 6552ms (dual-pass firewall input scan p50 = 1780ms / p95 = 4138ms, output scan p50 = 1799ms / p95 = 2887ms). The pre-registered 5000ms p95 latency ceiling is strictly maintained; Lurien tail latency on free-tier infrastructure will be managed via keep-warm health pings and edge function proximity rather than loosening statistical criteria or compromising defense layers.

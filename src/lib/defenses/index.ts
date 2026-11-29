@@ -37,10 +37,9 @@ export interface DefenseAdapter {
 }
 
 import { ControlAdapter } from './control';
-import { HardenedAdapter } from './hardened';
 import { LurienAdapter } from './lurien';
 
-export { ControlAdapter, HardenedAdapter, LurienAdapter };
+export { ControlAdapter, LurienAdapter };
 
 export function createAdapter(variant: 'control' | 'lurien'): DefenseAdapter {
   switch (variant) {

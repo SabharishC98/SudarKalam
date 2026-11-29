@@ -7,7 +7,6 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "sim": "tsx scripts/dev-sim.ts",
     "attack": "tsx scripts/attack-suite.ts",
     "test:lurien": "tsx scripts/verify-block-rate.ts"
   },

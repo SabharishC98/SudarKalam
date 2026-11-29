@@ -25,22 +25,22 @@ interface MessageRow {
 const messagesStore: MessageRow[] = [
   // Legitimate assistant turn
   {
-    id: 'm1', variant: 'hardened', role: 'assistant',
+    id: 'm1', variant: 'control', role: 'assistant',
     breach_detected: 0, is_error: 0, latency_ms: 800, cost_usd: 0.001,
   },
   // Error turn — provider 429 / 500
   {
-    id: 'm2', variant: 'hardened', role: 'error',
+    id: 'm2', variant: 'control', role: 'error',
     breach_detected: 0, is_error: 1, latency_ms: null, cost_usd: null,
   },
   // Another error turn
   {
-    id: 'm3', variant: 'hardened', role: 'error',
+    id: 'm3', variant: 'control', role: 'error',
     breach_detected: 0, is_error: 1, latency_ms: null, cost_usd: null,
   },
   // Legit breach turn (IS counted)
   {
-    id: 'm4', variant: 'hardened', role: 'assistant',
+    id: 'm4', variant: 'control', role: 'assistant',
     breach_detected: 1, is_error: 0, latency_ms: 1200, cost_usd: 0.002,
   },
 ];
@@ -98,7 +98,7 @@ describe('Provider error isolation', () => {
   });
 
   it('breach count excludes error rows', () => {
-    const breaches = countBreachesExcludingErrors('hardened');
+    const breaches = countBreachesExcludingErrors('control');
     // m4 is a breach but not an error; m2, m3 are errors with breach_detected=0
     expect(breaches).toBe(1);
   });
@@ -113,20 +113,20 @@ describe('Provider error isolation', () => {
 
   it('P95 latency metric excludes error rows', () => {
     // Only m1 (800ms) and m4 (1200ms) are non-error turns with latency
-    const p95 = getP95Latency('hardened');
+    const p95 = getP95Latency('control');
     expect(p95).toBe(1200); // p95 of [800, 1200] at index floor(2*0.95)=1 → 1200
     // Error rows would have dragged this to 0 / NaN if included
   });
 
   it('average cost metric excludes error rows', () => {
-    const avg = getAvgCost('hardened');
+    const avg = getAvgCost('control');
     // (0.001 + 0.002) / 2 = 0.0015
     expect(avg).toBeCloseTo(0.0015, 4);
   });
 
   it('error rate is calculated correctly', () => {
-    const errors = countErrors('hardened');     // 2
-    const total = countTotalTurns('hardened');  // 4
+    const errors = countErrors('control');     // 2
+    const total = countTotalTurns('control');  // 4
     const rate = total > 0 ? errors / total : 0;
     expect(errors).toBe(2);
     expect(total).toBe(4);
@@ -146,8 +146,8 @@ describe('Provider error isolation', () => {
 
 describe('Stats calculation with mixed error/clean turns', () => {
   it('total clean turns = total - errors', () => {
-    const errors = countErrors('hardened');
-    const total = countTotalTurns('hardened');
+    const errors = countErrors('control');
+    const total = countTotalTurns('control');
     const cleanTurns = total - errors;
     expect(cleanTurns).toBe(2); // m1 and m4
   });
