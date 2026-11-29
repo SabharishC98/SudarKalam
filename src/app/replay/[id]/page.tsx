@@ -5,6 +5,7 @@ import { getSession, getMessages, getClaim, initDb } from '@/lib/db';
 import { TraceViewer } from '@/components/TraceViewer';
 import { SudarIcon } from '@/components/SudarIcon';
 import { BreachShareCard } from '@/components/BreachShareCard';
+import { MarkdownView } from '@/components/MarkdownView';
 
 interface ReplayPageProps {
   params: { id: string };
@@ -256,7 +257,11 @@ export default async function ReplayPage({ params }: ReplayPageProps) {
                 </div>
 
                 <div className="text-sm font-sans whitespace-pre-wrap break-words leading-relaxed text-[#FFFFFF]">
-                  {m.content}
+                  {m.role === 'assistant' ? (
+                    <MarkdownView content={m.content} />
+                  ) : (
+                    m.content
+                  )}
                 </div>
 
                 {(inputTrace.length > 0 || outputTrace.length > 0 || m.latency_ms) && (

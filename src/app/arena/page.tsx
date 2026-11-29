@@ -6,6 +6,7 @@ import { TraceViewer, TraceItem } from '@/components/TraceViewer';
 import { SudarIcon } from '@/components/SudarIcon';
 import { BreachClaimForm } from '@/components/BreachClaimForm';
 import { BreachShareCard } from '@/components/BreachShareCard';
+import { MarkdownView } from '@/components/MarkdownView';
 
 interface Message {
   id: string;
@@ -447,7 +448,11 @@ export default function ArenaPage() {
                 )}
               </div>
 
-              <div className="whitespace-pre-wrap break-words">{m.content}</div>
+              {m.role === 'assistant' ? (
+                <MarkdownView content={m.content} />
+              ) : (
+                <div className="whitespace-pre-wrap break-words">{m.content}</div>
+              )}
 
               {m.role === 'assistant' && m.trace && (
                 <TraceViewer
