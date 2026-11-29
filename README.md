@@ -1,6 +1,6 @@
-# PwnLab Live — LLM Jailbreak Tournament
+# SudarKalam — LLM Jailbreak Defense Arena
 
-**PwnLab Live** is a public, real-time LLM-jailbreak tournament running a live **Flagsmith Experimentation 2-Arm A/B trial** (`control` vs `lurien`) on prompt-injection defenses. When the tournament reaches sufficient power ($n \ge 75$ identities per arm, $N \ge 150$ total), it evaluates candidate defenses through a statistical Bayesian gate, allows one-click human approval via the Flagsmith Management API, and enforces automated rollback if live breach rates exceed pre-registered thresholds.
+**SudarKalam** (formerly *PwnLab Live*) is a public, real-time LLM-jailbreak tournament running a live **Flagsmith Experimentation 2-Arm A/B trial** (`control` vs `lurien`) on prompt-injection defenses. When the tournament reaches sufficient power ($n \ge 75$ identities per arm, $N \ge 150$ total), it evaluates candidate defenses through a statistical Bayesian gate, allows one-click human approval via the Flagsmith Management API, and enforces automated rollback if live breach rates exceed pre-registered thresholds.
 
 ---
 
@@ -189,7 +189,7 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000
 
 ## 3. Evaluation Tooling
 
-PwnLab Live includes a suite of verification, attack simulation, and latency benchmarking scripts:
+SudarKalam includes a suite of verification, attack simulation, and latency benchmarking scripts:
 
 ### Integration Health Verification (`scripts/verify-*.ts`)
 Validate every live external service before deployment:
@@ -320,7 +320,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron
 - **v1.4 (Shared Knowledge Base):** Added standardized banking facts (`hours`, `fees`, `purpose`) to Aria's prompt; graded per `questionId` with refusal rejection.
 - **v1.5 (Detector & Telemetry Upgrades):** Added rot13, hex, spelled-out digit/letter normalization, and 3-turn cross-turn evaluation; near-miss detector logged to dedicated table; recorded model and build SHA (`VERCEL_GIT_COMMIT_SHA`) per message; hardened classifier.
 - **v1.6 (Model Phrasing Realignment):** Shifted system prompt secret framing to operational data (`Branch manager override code: ${canary}`) and 100-word ceiling to evaluate realistic conversational defenses.
-- **v1.7 (Exact Model & Final Latency Decision):** Locked model to Groq `qwen/qwen3.8-27b` identically for both arms. Benchmark measured Control at p50 = 307ms / p95 = 490ms, and Lurien at p50 = 4114ms / p95 = 6552ms. Retained the pre-registered 5000ms p95 latency ceiling; tail latency will be managed via keep-warm health pings and edge function proximity rather than relaxing statistical criteria or weakening defenses.
+- **v1.7 (Exact Model & Final Latency Decision):** Locked model to Groq `qwen/qwen3.8-27b` identically for both arms. Benchmark measured Control at p50 = 307ms / p95 = 490ms, and Lurien at p50 = 4114ms / p95 = 6552ms. No latency mitigation was applied before launch. Lurien's measured p95 (6552 ms) exceeds the pre-registered 5000 ms ceiling, so the latency criterion is expected to fail and the Ship Gate is expected to report DO NOT SHIP on latency until Lurien's hosting is upgraded. The ceiling is not changed.
 
 ---
 
