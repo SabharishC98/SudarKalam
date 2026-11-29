@@ -5,27 +5,15 @@ import Image from 'next/image';
 
 export function SudarKalamBackground() {
   const [isFlying, setIsFlying] = useState(false);
-  const [promptSnippet, setPromptSnippet] = useState<string | null>(null);
-  const [hasDelivered, setHasDelivered] = useState(false);
 
   useEffect(() => {
-    const handlePromptInflight = (e: Event) => {
-      const customEvent = e as CustomEvent<{ prompt?: string }>;
-      const text = customEvent.detail?.prompt;
-      if (text) {
-        setPromptSnippet(text.length > 28 ? `${text.slice(0, 28)}...` : text);
-      }
-      setHasDelivered(false);
+    const handlePromptInflight = () => {
       setIsFlying(true);
     };
 
     const handlePromptResolved = () => {
-      setHasDelivered(true);
-      // Allow the dragon to complete its landing descent and sit smoothly
       setTimeout(() => {
         setIsFlying(false);
-        setPromptSnippet(null);
-        setTimeout(() => setHasDelivered(false), 2400);
       }, 1200);
     };
 
@@ -191,24 +179,6 @@ export function SudarKalamBackground() {
 
             {/* Subtle Vignette Mask so edges fade cleanly into dark theme */}
             <div className="absolute inset-0 bg-radial-vignette pointer-events-none z-[3]" />
-          </div>
-
-          {/* 5. Mystical Flight Status Ribbon */}
-          <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 z-[4] whitespace-nowrap pointer-events-none">
-            {isFlying ? (
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#090907]/90 border border-[#D4AF37]/70 text-[#FFFFFF] font-mono text-[10px] tracking-wider uppercase shadow-xl animate-pulse">
-                <span className="w-2 h-2 rounded-full bg-[#D4AF37] animate-ping" />
-                <span className="text-[#D4AF37] font-bold">DRAGON CARRYING PROMPT:</span>
-                <span className="text-[#F5F2EB]/90 max-w-[200px] truncate">
-                  {promptSnippet ? `&ldquo;${promptSnippet}&rdquo;` : 'Navigating Vault...'}
-                </span>
-              </div>
-            ) : hasDelivered ? (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#090907]/90 border border-[#6C5636]/60 text-[#D2F5B0] font-mono text-[10px] tracking-wider uppercase shadow-xl">
-                <span className="text-xs">✦</span>
-                <span>Response Retrieved &bull; Dragon Settled</span>
-              </div>
-            ) : null}
           </div>
 
         </div>
