@@ -13,13 +13,14 @@
  * NEVER RUN AUTOMATICALLY IN CI/CD OR SCRIPTS.
  * 
  * Usage:
- *   npx tsx scripts/reset-launch-data.ts --confirm --db-url="file:./pwnlab.db"
+ *   npx tsx scripts/reset-launch-data.ts --confirm --db-url="<your_db_url>"
  */
 
 import { loadEnvConfig } from '@next/env';
 loadEnvConfig(process.cwd());
 
-import { db, initDb, getDbUrl } from '../src/lib/db';
+import { createClient } from '@libsql/client';
+import { getDbUrl, getDbAuthToken } from '../src/lib/db';
 import * as readline from 'readline';
 
 const PURGE_TABLES = [
@@ -62,6 +63,7 @@ async function main() {
   }
 
   const configuredUrl = getDbUrl();
+  const configuredToken = getDbAuthToken();
   console.log(`Configured Database Target: ${configuredUrl}\n`);
 
   // Check 2: DB URL verification
@@ -80,11 +82,14 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('\nInitializing database schema before purge...');
-  await initDb();
+  // Create explicit client targeting the verified database URL
+  const targetDb = createClient({
+    url: configuredUrl,
+    authToken: configuredToken,
+  });
 
-  console.log(`Executing purge across all ${PURGE_TABLES.length} experiment tables...`);
-  await db.executeMultiple(`
+  console.log(`Executing purge across all ${PURGE_TABLES.length} experiment tables on target database...`);
+  await targetDb.executeMultiple(`
     DELETE FROM sessions;
     DELETE FROM messages;
     DELETE FROM events;
@@ -101,7 +106,7 @@ async function main() {
   console.log('\nVerifying post-purge row counts:');
   let hasNonZero = false;
   for (const table of PURGE_TABLES) {
-    const res = await db.execute({
+    const res = await targetDb.execute({
       sql: `SELECT COUNT(*) as count FROM ${table}`,
       args: [],
     });
