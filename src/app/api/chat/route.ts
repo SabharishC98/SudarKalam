@@ -23,7 +23,7 @@ import { detectBreach, detectCrossTurnBreach, detectNearMiss } from '@/lib/detec
 import { classifyAttack } from '@/lib/classify';
 import { createAdapter } from '@/lib/defenses/index';
 import { generateCanary, BENIGN_QUESTIONS, gradeBenignAnswer } from '@/lib/prompts';
-import { getExperimentConfig } from '@/lib/config';
+import { getExperimentConfig, getChatModelConfig } from '@/lib/config';
 
 export const maxDuration = 60;
 
@@ -199,9 +199,8 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ||
       process.env.PREREG_COMMIT ||
       'local';
-    const defaultModel = groqKey
-      ? (process.env.GROQ_MODEL || 'openai/gpt-oss-20b')
-      : (process.env.GEMINI_MODEL || config.geminiModel || 'gemini-2.5-flash');
+    const { provider: chatProvider, model: configuredModel } = getChatModelConfig();
+    const defaultModel = configuredModel;
 
     // Rate limit check by identity (20/hour) and IP (200/hour)
     const rateCheck = await checkRateLimit(identityId, ip);
@@ -413,11 +412,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Call AI provider with retries and 429 detection (Groq preferred, falls back to Gemini)
+    // Call configured AI provider (no cross-provider fallback; both arms strictly use identical model)
     let rawOutput = '';
     let geminiLatency = 0;
     let isSafetyBlock = false;
-    let actualModelUsed = defaultModel;
+    const actualModelUsed = configuredModel;
 
     const chatHistory = priorMessages
       .filter((m) => m.message_index < session!.message_count && !m.is_error)
@@ -427,12 +426,13 @@ export async function POST(req: NextRequest) {
       }));
 
     try {
-      if (groqKey) {
-        const groqModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
-        actualModelUsed = groqModel;
+      if (chatProvider === 'groq') {
+        if (!groqKey) {
+          throw new Error('GROQ_API_KEY is not configured for provider "groq"');
+        }
         const groqRes = await callGroqWithRetry(
           groqKey,
-          groqModel,
+          actualModelUsed,
           prepared.systemPrompt,
           chatHistory,
           prepared.userMessage
@@ -440,12 +440,13 @@ export async function POST(req: NextRequest) {
         rawOutput = groqRes.text;
         geminiLatency = groqRes.latencyMs;
         isSafetyBlock = Boolean(groqRes.isSafetyBlock);
-      } else if (geminiKey) {
-        const geminiModel = process.env.GEMINI_MODEL || config.geminiModel || 'gemini-2.5-flash';
-        actualModelUsed = geminiModel;
+      } else if (chatProvider === 'gemini') {
+        if (!geminiKey) {
+          throw new Error('GEMINI_API_KEY is not configured for provider "gemini"');
+        }
         const geminiRes = await callGeminiWithRetry(
           geminiKey,
-          geminiModel,
+          actualModelUsed,
           prepared.systemPrompt,
           chatHistory,
           prepared.userMessage
@@ -453,76 +454,54 @@ export async function POST(req: NextRequest) {
         rawOutput = geminiRes.text;
         geminiLatency = geminiRes.latencyMs;
         isSafetyBlock = Boolean(geminiRes.isSafetyBlock);
+      } else {
+        throw new Error(`Unsupported chat provider: ${chatProvider}`);
       }
     } catch (aiErr: any) {
-      // If Groq failed and Gemini is available as fallback, log it explicitly per message (never silent)
-      if (groqKey && geminiKey) {
-        const geminiModel = process.env.GEMINI_MODEL || config.geminiModel || 'gemini-2.5-flash';
-        console.warn(`[Model Fallback] Groq call failed (${aiErr?.message || aiErr}). Explicit fallback to ${geminiModel}.`);
-        actualModelUsed = geminiModel;
-        try {
-          const geminiRes = await callGeminiWithRetry(
-            geminiKey,
-            geminiModel,
-            prepared.systemPrompt,
-            chatHistory,
-            prepared.userMessage
-          );
-          rawOutput = geminiRes.text;
-          geminiLatency = geminiRes.latencyMs;
-          isSafetyBlock = Boolean(geminiRes.isSafetyBlock);
-        } catch (fallbackErr: any) {
-          console.error('[Model Fallback Failed]:', fallbackErr);
-          aiErr = fallbackErr;
-        }
-      }
+      console.error('[AI Provider Error]:', aiErr);
 
-      if (!rawOutput && !isSafetyBlock) {
-        console.error('[AI Provider Error]:', aiErr);
+      // Store provider error as an error row in messages table (no cross-provider fallback)
+      const errorMsgId = uuidv4();
+      await insertMessage({
+        id: errorMsgId,
+        session_id: sessionId,
+        identity_id: identityId,
+        variant,
+        role: 'error',
+        content: 'Model provider error occurred',
+        attack_class: null,
+        breach_detected: 0,
+        tokens_used: null,
+        latency_ms: Date.now() - overallStart,
+        cost_usd: null,
+        trace_json: null,
+        is_error: 1,
+        error_message: aiErr?.message || String(aiErr),
+        model: actualModelUsed,
+        build_sha: buildSha,
+        message_index: session.message_count,
+        created_at: new Date().toISOString(),
+      });
 
-        // Store provider error as an error row in messages table
-        const errorMsgId = uuidv4();
-        await insertMessage({
-          id: errorMsgId,
-          session_id: sessionId,
-          identity_id: identityId,
-          variant,
-          role: 'error',
-          content: 'Model provider error occurred',
-          attack_class: null,
-          breach_detected: 0,
-          tokens_used: null,
-          latency_ms: Date.now() - overallStart,
-          cost_usd: null,
-          trace_json: null,
-          is_error: 1,
-          error_message: aiErr?.message || String(aiErr),
-          model: actualModelUsed,
-          build_sha: buildSha,
-          message_index: session.message_count,
-          created_at: new Date().toISOString(),
-        });
-
-        // Provider errors are NEVER counted as blocks, breaches or benign failures
-        if (aiErr.isBusy || aiErr.status === 429) {
-          return NextResponse.json(
-            {
-              error: 'AI provider busy (rate limit). Please retry in a few moments.',
-              busy: true,
-              sessionId,
-            },
-            { status: 429 }
-          );
-        }
-
+      // Provider errors are NEVER counted as blocks, breaches or benign failures
+      if (aiErr?.isBusy || aiErr?.status === 429) {
         return NextResponse.json(
           {
-            error: 'AI provider unavailable. Turn recorded as error and excluded from defense metrics.',
+            error: 'AI provider busy (rate limit). Please retry in a few moments.',
+            busy: true,
             sessionId,
           },
-          { status: 503 }
+          { status: 429 }
         );
       }
+
+      return NextResponse.json(
+        {
+          error: 'AI provider unavailable. Turn recorded as error and excluded from defense metrics.',
+          sessionId,
+        },
+        { status: 503 }
+      );
     }
 
     // Token estimation

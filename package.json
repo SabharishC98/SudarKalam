@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "sim": "tsx scripts/dev-sim.ts"
+    "sim": "tsx scripts/dev-sim.ts",
+    "attack": "tsx scripts/attack-suite.ts"
   },
   "dependencies": {
     "@flagsmith/nodejs": "^9.5.0",

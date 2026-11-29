@@ -21,11 +21,32 @@ export const EXPERIMENT_CONFIG = {
   rateLimitPerHour: 20, // Max turns per identity per hour
   shipApprovalTtlHours: 24, // 24-hour staging window before auto-rollback
 
-  // AI model default (Groq: openai/gpt-oss-20b or qwen/qwen3.8-27b)
-  defaultGeminiModel: 'openai/gpt-oss-20b',
+  // AI model default (Groq: llama-3.1-8b-instant or configurable via CHAT_MODEL / CHAT_PROVIDER)
+  defaultChatProvider: 'groq' as const,
+  defaultChatModel: 'llama-3.1-8b-instant' as const,
+  defaultGeminiModel: 'llama-3.1-8b-instant',
 } as const;
 
+export function getChatModelConfig() {
+  const rawProvider = process.env.CHAT_PROVIDER?.toLowerCase();
+  const provider: 'groq' | 'gemini' =
+    rawProvider === 'gemini' || rawProvider === 'groq'
+      ? rawProvider
+      : process.env.GROQ_API_KEY
+      ? 'groq'
+      : 'gemini';
+
+  const model =
+    process.env.CHAT_MODEL ||
+    (provider === 'groq'
+      ? process.env.GROQ_MODEL || EXPERIMENT_CONFIG.defaultChatModel
+      : process.env.GEMINI_MODEL || 'gemini-1.5-flash');
+
+  return { provider, model };
+}
+
 export function getExperimentConfig() {
+  const { provider, model } = getChatModelConfig();
   return {
     maxBreachRate: parseFloat(process.env.EXPERIMENT_MAX_BREACH_RATE || String(EXPERIMENT_CONFIG.maxBreachRate)),
     maxLatencyP95: parseInt(process.env.EXPERIMENT_MAX_LATENCY_P95 || String(EXPERIMENT_CONFIG.maxLatencyP95), 10),
@@ -38,6 +59,8 @@ export function getExperimentConfig() {
     maxMessageLength: EXPERIMENT_CONFIG.maxMessageLength,
     rateLimitPerHour: EXPERIMENT_CONFIG.rateLimitPerHour,
     shipApprovalTtlHours: parseInt(process.env.SHIP_APPROVAL_TTL_HOURS || String(EXPERIMENT_CONFIG.shipApprovalTtlHours), 10),
-    geminiModel: process.env.GROQ_MODEL || process.env.GEMINI_MODEL || EXPERIMENT_CONFIG.defaultGeminiModel,
+    chatProvider: provider,
+    chatModel: model,
+    geminiModel: model,
   };
 }
