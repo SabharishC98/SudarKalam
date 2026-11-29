@@ -5,6 +5,7 @@ import { getExperimentConfig, EXPERIMENT_CONFIG } from '@/lib/config';
 import { getPendingFlagsmithEventCount } from '@/lib/events';
 import { SudarIcon } from '@/components/SudarIcon';
 import { computeBlockedByLayer, BlockedByLayerCounts } from '@/lib/traces';
+import { getTournamentInfo } from '@/lib/tournament';
 
 export const dynamic = 'force-dynamic';
 
@@ -181,6 +182,7 @@ async function getExperimentStats(): Promise<{
 export default async function ResultsPage() {
   const { stats, totalTurns, minSample, rerollCount, pendingFlagsmithCount, blockedByLayer } = await getExperimentStats();
   const isInconclusive = stats.some((s) => s.n < minSample);
+  const tournament = getTournamentInfo();
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -248,6 +250,17 @@ export default async function ResultsPage() {
         )}
       </div>
 
+      {/* Tournament Collection Window & Countdown Line */}
+      <div className="sudarkalam-frame p-3.5 sm:p-4 rounded-xl text-xs font-mono text-[#FFFFFF] flex items-center justify-between flex-wrap gap-2 border-[#6C5636]/60 bg-[#14120D]">
+        <div className="flex items-center gap-2">
+          <SudarIcon name="manuscript" size={14} />
+          <span>{tournament.displayText}</span>
+        </div>
+        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#6C5636]/30 text-[#D4AF37] font-bold border border-[#6C5636]/50">
+          Target: 75 / arm
+        </span>
+      </div>
+
       {/* Inconclusive Warning if sample < minSample */}
       {isInconclusive && (
         <div className="sudarkalam-frame p-5 rounded-2xl border-[#6C5636] bg-[#231B0E]/80 text-[#FFFFFF] space-y-1.5 shadow-xl">
@@ -295,6 +308,17 @@ export default async function ResultsPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* Why is this inconclusive? Explainer */}
+        <div className="p-3.5 rounded-xl border border-[#6C5636]/40 bg-[#13120E]/80 text-xs font-mono text-[#D6CFC4]/80 space-y-1">
+          <div className="font-bold text-[#FFFFFF] flex items-center gap-1.5">
+            <SudarIcon name="shield" size={14} />
+            <span>Why is this inconclusive?</span>
+          </div>
+          <p className="text-xs text-[#D6CFC4]/80 font-sans leading-relaxed">
+            Small samples cannot support a statistical claim with adequate confidence. The pre-registered gate will not evaluate or decide on a winner before each arm reaches the minimum 75 participant identities.
+          </p>
         </div>
       </div>
 

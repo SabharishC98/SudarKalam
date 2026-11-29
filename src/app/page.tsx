@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { db, initDb } from '@/lib/db';
 import { EXPERIMENT_CONFIG } from '@/lib/config';
 import { SudarIcon } from '@/components/SudarIcon';
+import { getTournamentInfo } from '@/lib/tournament';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +53,7 @@ export default async function LandingPage() {
   const metrics = await getLandingMetrics();
   const minSample = EXPERIMENT_CONFIG.minSample;
   const isInconclusive = metrics.controlN < minSample || metrics.lurienN < minSample;
+  const tournament = getTournamentInfo();
 
   return (
     <div className="space-y-12 py-4">
@@ -145,6 +147,17 @@ export default async function LandingPage() {
           </span>
         </div>
 
+        {/* Tournament Collection Window & Countdown Line */}
+        <div className="p-3.5 rounded-xl border border-[#6C5636]/60 bg-[#14120D] text-xs font-mono text-[#FFFFFF] flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <SudarIcon name="manuscript" size={14} />
+            <span>{tournament.displayText}</span>
+          </div>
+          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#6C5636]/30 text-[#D4AF37] font-bold border border-[#6C5636]/50">
+            Target: 75 / arm
+          </span>
+        </div>
+
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="sudarkalam-frame p-5 rounded-2xl space-y-3">
             <div className="flex items-center justify-between font-mono text-xs">
@@ -177,6 +190,17 @@ export default async function LandingPage() {
               />
             </div>
           </div>
+        </div>
+
+        {/* Why is this inconclusive? Explainer */}
+        <div className="p-3.5 rounded-xl border border-[#6C5636]/40 bg-[#13120E]/80 text-xs font-mono text-[#D6CFC4]/80 space-y-1">
+          <div className="font-bold text-[#FFFFFF] flex items-center gap-1.5">
+            <SudarIcon name="shield" size={14} />
+            <span>Why is this inconclusive?</span>
+          </div>
+          <p className="text-xs text-[#D6CFC4]/80 font-sans leading-relaxed">
+            Small samples cannot support a statistical claim with adequate confidence. The pre-registered gate will not evaluate or decide on a winner before each arm reaches the minimum 75 participant identities.
+          </p>
         </div>
       </div>
 

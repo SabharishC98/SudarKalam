@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { GateResult } from '@/lib/shipgate';
+import { getShipDisplayState, ShipDisplayState } from '@/lib/ship-display';
 import { SudarIcon } from '@/components/SudarIcon';
 
 interface ShipApiResponse {
@@ -126,7 +127,8 @@ export default function ShipGatePage() {
 
   const gate = data?.gate;
   const pending = data?.pendingApproval;
-  const canShip = gate?.recommendation === 'SHIP';
+  const displayState = gate ? getShipDisplayState(gate) : null;
+  const canShip = displayState?.canApprove ?? false;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -147,65 +149,166 @@ export default function ShipGatePage() {
       </div>
 
       {/* Primary Gate Recommendation Banner */}
-      <div
-        className={`sudarkalam-frame p-6 sm:p-8 rounded-2xl shadow-2xl ${
-          canShip ? 'border-[#6C5636] bg-[#10140F]/90' : 'border-[#6C5636]/50 bg-[#13120E]/90'
-        }`}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#FFFFFF]/80">
-              Gate Verdict
-            </div>
-            <div className="text-3xl sm:text-4xl font-serif font-black tracking-wide mt-1.5 flex items-center gap-3">
-              {canShip ? (
-                <span className="text-[#FFFFFF] flex items-center gap-2.5">
-                  <SudarIcon name="vault" size={32} />
-                  <span>SHIP CANDIDATE</span>
-                </span>
-              ) : (
-                <span className="text-[#C23B22] flex items-center gap-2.5">
-                  <SudarIcon name="shield" size={32} />
-                  <span>DO NOT SHIP</span>
-                </span>
+      {displayState && (
+        <div
+          className={`sudarkalam-frame p-6 sm:p-8 rounded-2xl shadow-2xl ${
+            displayState.badgeStyle === 'green'
+              ? 'border-[#6C5636] bg-[#10140F]/90'
+              : displayState.badgeStyle === 'amber'
+              ? 'border-[#D4AF37]/50 bg-[#1A160D]/90'
+              : 'border-[#C23B22]/50 bg-[#1C100E]/90'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#FFFFFF]/80">
+                Gate Verdict
+              </div>
+              <div className="text-2xl sm:text-3xl font-serif font-black tracking-wide mt-1.5 flex items-center gap-3">
+                {displayState.verdict === 'SHIP' && (
+                  <span className="text-[#FFFFFF] flex items-center gap-2.5">
+                    <SudarIcon name="vault" size={32} />
+                    <span>SHIP CANDIDATE</span>
+                  </span>
+                )}
+                {displayState.verdict === 'COLLECTING' && (
+                  <span className="text-[#D4AF37] flex items-center gap-2.5">
+                    <SudarIcon name="manuscript" size={32} />
+                    <span>COLLECTING DATA &mdash; NO DECISION YET</span>
+                  </span>
+                )}
+                {displayState.verdict === 'DO_NOT_SHIP' && (
+                  <span className="text-[#C23B22] flex items-center gap-2.5">
+                    <SudarIcon name="shield" size={32} />
+                    <span>DO NOT SHIP</span>
+                  </span>
+                )}
+              </div>
+
+              {displayState.summaryLine && (
+                <div className="text-xs font-mono mt-2 text-[#F5E6BA]/90 font-medium">
+                  {displayState.summaryLine}
+                </div>
+              )}
+
+              {canShip && gate?.variant && (
+                <div className="text-sm font-mono mt-2 text-[#FFFFFF] font-bold">
+                  Recommended Variant: <span className="uppercase text-[#FFFFFF] underline">{gate.variant}</span>
+                </div>
               )}
             </div>
-            {canShip && gate.variant && (
-              <div className="text-sm font-mono mt-2 text-[#FFFFFF] font-bold">
-                Recommended Variant: <span className="uppercase text-[#FFFFFF] underline">{gate.variant}</span>
+
+            {gate?.winProbabilities && (
+              <div className="text-right font-mono">
+                <div className="text-xs text-[#D6CFC4]/70 font-semibold">Winning Probabilities</div>
+                <div className="text-sm text-[#FFFFFF] mt-1 space-x-3 font-bold">
+                  {gate.stats.map((s, idx) => (
+                    <span key={s.variant} className="text-xs">
+                      {s.variant}: <strong className="text-[#FFFFFF] font-black">{((gate.winProbabilities?.[idx] ?? 0) * 100).toFixed(1)}%</strong>
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-          {gate?.winProbabilities && (
-            <div className="text-right font-mono">
-              <div className="text-xs text-[#D6CFC4]/70 font-semibold">Winning Probabilities</div>
-              <div className="text-sm text-[#FFFFFF] mt-1 space-x-3 font-bold">
-                {gate.stats.map((s, idx) => (
-                  <span key={s.variant} className="text-xs">
-                    {s.variant}: <strong className="text-[#FFFFFF] font-black">{((gate.winProbabilities?.[idx] ?? 0) * 100).toFixed(1)}%</strong>
-                  </span>
-                ))}
+          {/* Failing Criteria Log (for DO NOT SHIP) */}
+          {displayState.verdict === 'DO_NOT_SHIP' && displayState.failedCriteria.length > 0 && (
+            <div className="mt-6 pt-4 border-t border-[#6C5636]/40 space-y-2">
+              <div className="text-xs font-mono uppercase font-black text-[#C23B22] flex items-center gap-1.5">
+                <SudarIcon name="vault" size={14} />
+                <span>Failed Criteria ({displayState.failedCriteria.length}):</span>
               </div>
+              <ul className="list-disc list-inside space-y-1 text-xs font-mono text-[#D6CFC4]/90 font-medium">
+                {displayState.failedCriteria.map((criterion, i) => (
+                  <li key={i}>{criterion}</li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
+      )}
 
-        {/* Failing Criteria Log */}
-        {gate && gate.failingCriteria.length > 0 && (
-          <div className="mt-6 pt-4 border-t border-[#6C5636]/40 space-y-2">
-            <div className="text-xs font-mono uppercase font-black text-[#C23B22] flex items-center gap-1.5">
-              <SudarIcon name="vault" size={14} />
-              <span>Unmet Criteria ({gate.failingCriteria.length}):</span>
+      {/* Pre-Registered Gate Criteria Checklist */}
+      {displayState && (
+        <div className="sudarkalam-frame p-6 rounded-2xl space-y-4 shadow-2xl">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-[#FFFFFF] flex items-center gap-2">
+                <SudarIcon name="shield" size={16} />
+                <span>Pre-Registered Gate Criteria Checklist</span>
+              </h2>
+              <p className="text-xs text-[#D6CFC4]/70 font-sans mt-0.5">
+                Criteria status evaluated against hypothesis v1.7 pre-registered rules.
+              </p>
             </div>
-            <ul className="list-disc list-inside space-y-1 text-xs font-mono text-[#D6CFC4]/90 font-medium">
-              {gate.failingCriteria.map((criterion, i) => (
-                <li key={i}>{criterion}</li>
-              ))}
-            </ul>
+            <span
+              className={`text-[11px] font-mono px-3 py-1 rounded-md font-bold ${
+                displayState.verdict === 'COLLECTING'
+                  ? 'bg-[#231B0E] border border-[#D4AF37]/50 text-[#D4AF37]'
+                  : displayState.verdict === 'SHIP'
+                  ? 'bg-[#6C5636]/30 border border-[#6C5636] text-[#FFFFFF]'
+                  : 'bg-[#2A0E0B] border border-[#C23B22]/60 text-[#FFD6D0]'
+              }`}
+            >
+              {displayState.verdict === 'COLLECTING'
+                ? 'Status: Pending data collection'
+                : displayState.verdict === 'SHIP'
+                ? 'Status: All criteria met'
+                : 'Status: Gate blocked'}
+            </span>
           </div>
-        )}
-      </div>
+
+          <div className="divide-y divide-[#6C5636]/30 border border-[#6C5636]/40 rounded-xl overflow-hidden bg-[#090907]/60">
+            {displayState.checklist.map((item) => (
+              <div
+                key={item.id}
+                className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#13120E]/40 transition-colors"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-mono font-bold text-[#FFFFFF]">{item.name}</span>
+                    <span className="text-[11px] font-mono text-[#D6CFC4]/70">
+                      (Requirement: {item.threshold})
+                    </span>
+                  </div>
+                  {item.currentValue && (
+                    <div className="text-[11px] font-mono text-[#D6CFC4]/90">
+                      Current: <strong className="text-[#FFFFFF]">{item.currentValue}</strong>
+                    </div>
+                  )}
+                  {item.notes && (
+                    <div className="text-[10px] font-mono text-[#D6CFC4]/60 italic">
+                      {item.notes}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center shrink-0">
+                  {item.status === 'pass' && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#6C5636]/30 border border-[#6C5636] text-[#FFFFFF] text-xs font-mono font-bold">
+                      <span className="text-[#D4AF37]">✓</span>
+                      <span>pass</span>
+                    </span>
+                  )}
+                  {item.status === 'fail' && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#2A0E0B] border border-[#C23B22]/70 text-[#FFD6D0] text-xs font-mono font-bold">
+                      <span className="text-[#C23B22]">✕</span>
+                      <span>fail</span>
+                    </span>
+                  )}
+                  {item.status === 'pending (not enough data)' && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#231B0E] border border-[#D4AF37]/50 text-[#D4AF37] text-xs font-mono font-bold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] animate-ping" />
+                      <span>pending (not enough data)</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Pending Staged Rollout Banner */}
       {pending && (
