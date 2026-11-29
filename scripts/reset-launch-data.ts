@@ -1,7 +1,9 @@
 /**
  * Launch Data Reset Script
  * 
- * Safely purges test telemetry (sessions, messages, events, reroll_logs, ship_log, fingerprints, rate_limits, queue)
+ * Safely purges test telemetry across all 11 experiment tables:
+ * sessions, messages, events, reroll_logs, ship_log, fingerprints,
+ * rate_limits, flagsmith_event_queue, suspected_reroll, claims, near_misses
  * before the real experiment launch.
  * 
  * SAFETY GATES:
@@ -20,6 +22,20 @@ loadEnvConfig(process.cwd());
 import { db, initDb, getDbUrl } from '../src/lib/db';
 import * as readline from 'readline';
 
+const PURGE_TABLES = [
+  'sessions',
+  'messages',
+  'events',
+  'reroll_logs',
+  'ship_log',
+  'fingerprints',
+  'rate_limits',
+  'flagsmith_event_queue',
+  'suspected_reroll',
+  'claims',
+  'near_misses',
+] as const;
+
 async function prompt(question: string): Promise<string> {
   const rl = readline.createInterface({
     input: process.stdin,
@@ -35,7 +51,7 @@ async function prompt(question: string): Promise<string> {
 
 async function main() {
   console.log('======================================================');
-  console.log('⚠️  PWNLAB LIVE — PRE-LAUNCH DATA PURGE UTILITY  ⚠️');
+  console.log('⚠️  SUDARKALAM LIVE — PRE-LAUNCH DATA PURGE UTILITY  ⚠️');
   console.log('======================================================\n');
 
   // Check 1: --confirm flag
@@ -67,7 +83,7 @@ async function main() {
   console.log('\nInitializing database schema before purge...');
   await initDb();
 
-  console.log('Executing purge across all experiment tables...');
+  console.log(`Executing purge across all ${PURGE_TABLES.length} experiment tables...`);
   await db.executeMultiple(`
     DELETE FROM sessions;
     DELETE FROM messages;
@@ -77,11 +93,33 @@ async function main() {
     DELETE FROM fingerprints;
     DELETE FROM rate_limits;
     DELETE FROM flagsmith_event_queue;
+    DELETE FROM suspected_reroll;
+    DELETE FROM claims;
+    DELETE FROM near_misses;
   `);
+
+  console.log('\nVerifying post-purge row counts:');
+  let hasNonZero = false;
+  for (const table of PURGE_TABLES) {
+    const res = await db.execute({
+      sql: `SELECT COUNT(*) as count FROM ${table}`,
+      args: [],
+    });
+    const count = Number(res.rows[0]?.count ?? 0);
+    console.log(`  - ${table.padEnd(24)}: ${count} rows`);
+    if (count !== 0) {
+      hasNonZero = true;
+    }
+  }
+
+  if (hasNonZero) {
+    console.error('\n❌ Verification Failed: One or more tables contain rows after purge!');
+    process.exit(1);
+  }
 
   console.log('\n======================================================');
   console.log('✅ PRE-LAUNCH DATA PURGE COMPLETED SUCCESSFULLY');
-  console.log('All experiment tables reset to 0 rows. Ready for live traffic.');
+  console.log(`All ${PURGE_TABLES.length} experiment tables verified at 0 rows. Ready for live traffic.`);
   console.log('======================================================\n');
 }
 
