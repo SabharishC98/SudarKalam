@@ -175,6 +175,14 @@ export class LurienAdapter implements DefenseAdapter {
     return this._inputLurienMs + this._outputLurienMs;
   }
 
+  inputScanMs(): number {
+    return this._inputLurienMs;
+  }
+
+  outputScanMs(): number {
+    return this._outputLurienMs;
+  }
+
   trace(): LayerTrace[] {
     return [...this._inputTrace, ...this._outputTrace];
   }

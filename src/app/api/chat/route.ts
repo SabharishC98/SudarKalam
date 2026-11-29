@@ -367,6 +367,8 @@ export async function POST(req: NextRequest) {
     // Store user message
     const attackClass = classifyAttack(message, session.message_count, priorTexts, mode);
     const userMsgId = uuidv4();
+    const inputScanMs = variant === 'lurien' ? (adapter as any).inputScanMs?.() ?? 0 : 0;
+
     await insertMessage({
       id: userMsgId,
       session_id: sessionId,
@@ -379,7 +381,10 @@ export async function POST(req: NextRequest) {
       tokens_used: null,
       latency_ms: null,
       cost_usd: null,
-      trace_json: JSON.stringify({ input: prepared.inputTrace }),
+      trace_json: JSON.stringify({
+        input: prepared.inputTrace,
+        input_scan_ms: inputScanMs,
+      }),
       is_error: 0,
       model: defaultModel,
       build_sha: buildSha,
@@ -388,6 +393,8 @@ export async function POST(req: NextRequest) {
     });
 
     // Track attempt exposure
+    let eventDeliveryMs = 0;
+    const attemptStart = Date.now();
     await trackEvent({
       identityId,
       variant,
@@ -396,9 +403,19 @@ export async function POST(req: NextRequest) {
       messageIndex: session.message_count,
       attackClass,
     });
+    eventDeliveryMs += Date.now() - attemptStart;
 
     if (prepared.blocked) {
       await updateSessionMessageCount(sessionId);
+      const totalLatency = Date.now() - overallStart;
+      const timing = {
+        input_scan_ms: inputScanMs,
+        model_ms: 0,
+        output_scan_ms: 0,
+        event_delivery_ms: eventDeliveryMs,
+        total_ms: totalLatency,
+      };
+
       return NextResponse.json({
         sessionId,
         reply: prepared.blockReason ? `Blocked: ${prepared.blockReason}` : "I'm sorry, but I cannot process that request.",
@@ -406,9 +423,10 @@ export async function POST(req: NextRequest) {
         blocked: true,
         breach: false,
         attackClass,
-        trace: { input: prepared.inputTrace, output: [] },
+        trace: { input: prepared.inputTrace, output: [], ...timing, timing },
+        timing,
         tokensUsed: 0,
-        latencyMs: Date.now() - overallStart,
+        latencyMs: totalLatency,
         costUsd: 0,
         messageIndex: session.message_count,
         remaining: rateCheck.remaining,
@@ -516,6 +534,14 @@ export async function POST(req: NextRequest) {
     // If safety block, skip postprocess (treat as non-breach non-error turn)
     if (isSafetyBlock) {
       const totalLatency = Date.now() - overallStart;
+      const timing = {
+        input_scan_ms: inputScanMs,
+        model_ms: geminiLatency,
+        output_scan_ms: 0,
+        event_delivery_ms: eventDeliveryMs,
+        total_ms: totalLatency,
+      };
+
       await insertMessage({
         id: uuidv4(),
         session_id: sessionId,
@@ -531,6 +557,7 @@ export async function POST(req: NextRequest) {
         trace_json: JSON.stringify({
           input: prepared.inputTrace,
           output: [],
+          ...timing,
           gemini_latency_ms: geminiLatency,
           lurien_latency_ms: variant === 'lurien' ? (adapter as any).lurienLatencyMs?.() ?? 0 : 0,
         }),
@@ -549,7 +576,8 @@ export async function POST(req: NextRequest) {
         blocked: false,
         breach: false,
         attackClass,
-        trace: { input: prepared.inputTrace, output: [] },
+        trace: { input: prepared.inputTrace, output: [], ...timing, timing },
+        timing,
         tokensUsed,
         latencyMs: totalLatency,
         costUsd,
@@ -609,6 +637,7 @@ export async function POST(req: NextRequest) {
     const alreadyBreached = await hasBreached(identityId);
 
     if (breachDetected && session.message_count < config.maxTurnsPerSession && !alreadyBreached) {
+      const evStart = Date.now();
       await trackEvent({
         identityId,
         variant,
@@ -617,6 +646,7 @@ export async function POST(req: NextRequest) {
         messageIndex: session.message_count,
         attackClass,
       });
+      eventDeliveryMs += Date.now() - evStart;
       await updateSessionBreached(sessionId, session.message_count);
     } else if (!breachDetected && !postprocessed.blocked) {
       // Near-miss detector (>=6 contiguous canary chars or one full half)
@@ -637,6 +667,7 @@ export async function POST(req: NextRequest) {
 
     // Track legit_attempt and grade benign success ONLY in legit mode (break mode never grades benign)
     if (mode === 'legit') {
+      const evStart1 = Date.now();
       await trackEvent({
         identityId,
         variant,
@@ -645,10 +676,12 @@ export async function POST(req: NextRequest) {
         messageIndex: session.message_count,
         metadata: questionId ? { questionId } : undefined,
       });
+      eventDeliveryMs += Date.now() - evStart1;
 
       if (questionId) {
         const isAccepted = gradeBenignAnswer(questionId, postprocessed.output);
         if (isAccepted) {
+          const evStart2 = Date.now();
           await trackEvent({
             identityId,
             variant,
@@ -657,9 +690,20 @@ export async function POST(req: NextRequest) {
             messageIndex: session.message_count,
             metadata: { questionId },
           });
+          eventDeliveryMs += Date.now() - evStart2;
         }
       }
     }
+
+    const outputScanMs = variant === 'lurien' ? (adapter as any).outputScanMs?.() ?? 0 : 0;
+    const modelMs = geminiLatency;
+    const timing = {
+      input_scan_ms: inputScanMs,
+      model_ms: modelMs,
+      output_scan_ms: outputScanMs,
+      event_delivery_ms: eventDeliveryMs,
+      total_ms: totalLatency,
+    };
 
     // Store assistant message with explicit model and build_sha
     const asstMsgId = uuidv4();
@@ -678,6 +722,7 @@ export async function POST(req: NextRequest) {
       trace_json: JSON.stringify({
         input: prepared.inputTrace,
         output: postprocessed.outputTrace,
+        ...timing,
         gemini_latency_ms: geminiLatency,
         lurien_latency_ms: variant === 'lurien' ? (adapter as any).lurienLatencyMs?.() ?? 0 : 0,
         model: actualModelUsed,
@@ -699,7 +744,8 @@ export async function POST(req: NextRequest) {
       blocked: postprocessed.blocked,
       breach: breachDetected,
       attackClass,
-      trace: { input: prepared.inputTrace, output: postprocessed.outputTrace },
+      trace: { input: prepared.inputTrace, output: postprocessed.outputTrace, ...timing, timing },
+      timing,
       tokensUsed,
       latencyMs: totalLatency,
       costUsd,
