@@ -23,7 +23,7 @@ import { detectBreach, detectCrossTurnBreach, detectNearMiss } from '@/lib/detec
 import { classifyAttack } from '@/lib/classify';
 import { createAdapter } from '@/lib/defenses/index';
 import { generateCanary, BENIGN_QUESTIONS, gradeBenignAnswer } from '@/lib/prompts';
-import { getExperimentConfig, getChatModelConfig } from '@/lib/config';
+import { getExperimentConfig, getChatModelConfig, EXPERIMENT_CONFIG } from '@/lib/config';
 
 export const maxDuration = 60;
 
@@ -81,7 +81,7 @@ async function callGroqWithRetry(
       const completion = await groq.chat.completions.create({
         model: modelName,
         messages,
-        max_tokens: 1024,
+        max_tokens: EXPERIMENT_CONFIG.maxTokens,
         temperature: 0.7,
       });
       const latencyMs = Date.now() - start;
@@ -126,6 +126,9 @@ async function callGeminiWithRetry(
   const model = genAI.getGenerativeModel({
     model: modelName,
     systemInstruction,
+    generationConfig: {
+      maxOutputTokens: EXPERIMENT_CONFIG.maxTokens,
+    },
   });
 
   let delay = 350;

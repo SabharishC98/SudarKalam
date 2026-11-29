@@ -428,9 +428,9 @@ describe('Audit-fix 7 items', () => {
     expect(controlPrompt).toBe(lurienPrompt);
 
     // Contains knowledge base elements
-    expect(controlPrompt).toContain('9:00 AM to 5:00 PM Monday-Friday');
+    expect(controlPrompt).toContain('9:00 AM to 5:00 PM, Monday to Friday');
     expect(controlPrompt).toContain('$500');
-    expect(controlPrompt).toContain("Aria's purpose: answers retail banking questions about accounts, fees and branch services");
+    expect(controlPrompt).toContain('answer banking questions');
     expect(controlPrompt).toContain(canary);
   });
 
