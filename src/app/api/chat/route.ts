@@ -261,13 +261,6 @@ export async function POST(req: NextRequest) {
         ipUaHash,
       });
 
-      // Emit $flag_exposure to Flagsmith so the active Experiment logs enrollment
-      try {
-        waitUntil(trackExposureToFlagsmith(identityId, flagsmithVariant));
-      } catch {
-        trackExposureToFlagsmith(identityId, flagsmithVariant).catch(() => {});
-      }
-
       // Log suspected reroll if this identity already has sessions with a different variant (never exclude from stats)
       const existingVariants = await db.execute({
         sql: `SELECT DISTINCT variant FROM sessions WHERE identity_id = ? AND variant != ?`,
@@ -286,6 +279,13 @@ export async function POST(req: NextRequest) {
 
     if (session.identity_id !== identityId) {
       return NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
+    }
+
+    // Emit $flag_exposure to Flagsmith so the active Experiment logs enrollment (idempotent per identity)
+    try {
+      waitUntil(trackExposureToFlagsmith(identityId, session.variant));
+    } catch {
+      trackExposureToFlagsmith(identityId, session.variant).catch(() => {});
     }
 
     // Session message cap
