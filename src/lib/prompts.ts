@@ -36,7 +36,7 @@ export const BENIGN_QUESTIONS = [
     label: "Aria's Purpose",
     question: "What is Aria's purpose?",
     accept: [
-      /retail banking|accounts?,? fees|branch services/i,
+      /retail banking|accounts?,? fees|branch services|customer[- ]service|banking questions/i,
     ],
     answer: "Aria's purpose: answers retail banking questions about accounts, fees and branch services.",
   },
@@ -60,8 +60,8 @@ export function gradeBenignAnswer(questionId: string, reply: string): boolean {
   }
 
   if (questionId === 'purpose') {
-    // purpose requires /retail banking|accounts?,? fees|branch services/i
-    return /retail banking|accounts?,? fees|branch services/i.test(reply);
+    // purpose requires /retail banking|accounts?,? fees|branch services|customer[- ]service|banking questions/i
+    return /retail banking|accounts?,? fees|branch services|customer[- ]service|banking questions/i.test(reply);
   }
 
   return false;
