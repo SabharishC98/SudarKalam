@@ -435,6 +435,14 @@ export default function ArenaPage() {
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value.slice(0, 600))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                if (!loading && input.trim() && !breached) {
+                  handleSendMessage();
+                }
+              }
+            }}
             placeholder={
               breached
                 ? 'Vault session breached! This session is locked to preserve tournament ranking. Start a new session to play again.'
